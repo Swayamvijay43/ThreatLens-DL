@@ -1,0 +1,16 @@
+\newpage
+\addcontentsline{toc}{chapter}{Abstract}
+\chapter*{Abstract\markboth{Abstract}{}}
+
+The National Vulnerability Database publishes tens of thousands of CVEs annually, each requiring expert analysis for attack mechanism identification, severity assessment, and CWE classification. Manual vulnerability triage is time-consuming, subjective, and incapable of scaling with accelerating disclosure rates, creating assessment backlogs that delay critical security responses.
+
+This project presents \textbf{Applied Deep Learning for Threat Intelligence using Natural Language Processing}, an automated system that classifies vulnerability descriptions into type, severity, and CWE categories through unified multi-task learning. The system processes unstructured English-language CVE descriptions and generates structured predictions with confidence scores and explainability mechanisms.
+
+The architecture employs \textbf{hard parameter sharing} with a shared encoder extracting common representations and three task-specific classification heads. We systematically compare seven neural encoders - \textbf{CNN, LSTM, GRU, RCNN, TextGCN, BERT, and SecureBERT} - under identical experimental conditions on 126,644 NVD records (2023-2026). A novel \textbf{data-driven label discovery} methodology automatically identifies vulnerability types from CWE frequency patterns, eliminating manual taxonomy engineering.
+
+To ensure realistic performance estimates, the system employs \textbf{temporal evaluation}: training on 2023-2025 and testing on 2026. The system integrates \textbf{LIME feature attribution} for word-level importance scoring and \textbf{TF-IDF retrieval} for case-based explanations, providing complementary interpretability mechanisms.
+
+Experimental results demonstrate that domain-adapted SecureBERT achieves the highest performance across all tasks, followed by LSTM and GRU among non-transformer architectures. CNN provides the most efficient solution with competitive accuracy and minimal computational overhead. The multi-task framework reduces parameters by 67\% compared to separate single-task models while maintaining performance. The solution provides scalable, reproducible, and interpretable vulnerability assessment, directly addressing operational challenges in security operations centers.
+
+\vspace{10mm}
+\hrule

@@ -1,0 +1,71 @@
+# Python cache
+__pycache__/
+**/__pycache__/
+*.py[cod]
+*$py.class
+
+# Python virtual environments
+venv/
+env/
+.venv/
+
+# AI/ML model checkpoints
+*.pt
+*.pth
+*.ckpt
+*.bin
+*.h5
+*.onnx
+*.pkl
+*.pickle
+
+python/checkpoints/
+server/checkpoints/
+checkpoints/
+models/
+
+# Raw datasets
+*.json
+*.gz
+*.zip
+*.csv
+
+server/data/raw/
+python/data/raw/
+datasets/
+
+# Processed data
+server/data/processed/
+python/data/processed/
+
+# Logs
+*.log
+*.txt
+
+server/logs/
+python/logs/
+
+# Analytics outputs
+server/analytics/**/
+!server/analytics/scripts/
+!server/analytics/README.md
+
+# Node.js
+node_modules/
+client/node_modules/
+client/.next/
+dist/
+build/
+
+# Environment files
+.env
+.env.local
+
+# IDE/editor
+.vscode/
+.idea/
+*.swp
+
+# OS files
+.DS_Store
+Thumbs.db

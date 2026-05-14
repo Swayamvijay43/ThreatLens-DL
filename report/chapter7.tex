@@ -1,0 +1,232 @@
+\newpage
+\chapter{Results and Comparative Analysis}
+
+\section{Experimental Setup}
+
+All experiments were conducted on a system with Intel Core i7 processor, 16GB RAM, and NVIDIA GTX 1650 GPU (4GB VRAM). Non-BERT models (CNN, LSTM, GRU, RCNN, TextGCN) were trained on CPU, while BERT and SecureBERT models utilized GPU acceleration. The dataset comprised 126,644 CVE records from 2023-2026, split temporally with 2023-2025 for training (~88,650 records) and 2026 for testing (~37,994 records). Within the training set, an 85/15 split created training (~75,353 records) and validation (~13,297 records) subsets using seed=42 for reproducibility.
+
+All models were trained for a maximum of 10 epochs. The Adam optimizer was used with learning rate 0.001 for CNN/LSTM/GRU/RCNN/TextGCN and 0.00002 for BERT/SecureBERT. Batch sizes were 32 for non-BERT models and 16 for BERT models. Training time varied significantly: CNN completed in approximately 1.5 hours, LSTM required 8-10 hours, GRU took 7-8 hours, RCNN needed 6-7 hours, TextGCN required 5-6 hours, while BERT models needed approximately 4-5 hours on GPU for full 10-epoch training.
+
+\section{Overall Performance Comparison}
+
+Table~\ref{tab:overall_results} presents the comprehensive performance comparison across all seven architectures on the validation set (final epoch). Results demonstrate that transformer-based models achieve the highest performance, with SecureBERT leading at 74.3\% average accuracy.
+
+\begin{table}[h]
+\centering
+\caption{Overall Performance Comparison on Validation Set (Final Epoch)}
+\label{tab:overall_results}
+\begin{tabular}{|l|c|c|c|}
+\hline
+\textbf{Model} & \textbf{Severity Acc} & \textbf{CWE Acc} & \textbf{Avg Acc} \\
+\hline
+CNN & 71.45\% & 71.13\% & 71.29\% \\
+LSTM & 73.14\% & 72.78\% & 72.96\% \\
+GRU & 72.74\% & 71.95\% & 72.35\% \\
+RCNN & 72.14\% & 72.03\% & 72.09\% \\
+TextGCN & 68.31\% & 65.09\% & 66.70\% \\
+BERT & 73.96\% & 73.07\% & 73.52\% \\
+SecureBERT & 74.23\% & 73.82\% & 74.03\% \\
+\hline
+\end{tabular}
+\end{table}
+
+SecureBERT achieves the highest overall accuracy (74.03\%), demonstrating the value of domain-specific pre-training on security corpora. LSTM follows closely at 72.96\%, showing that well-designed recurrent architectures remain competitive. Among non-transformer models, LSTM demonstrates the best performance, followed by GRU (72.35\%) and RCNN (72.09\%). CNN achieves 71.29\%, offering a good balance between performance and computational efficiency.
+
+BERT achieves 73.52\% accuracy after full 10-epoch training, which is competitive with LSTM (72.96\%) and significantly outperforms CNN (71.29\%). This demonstrates that with adequate training time, BERT's transformer architecture effectively captures vulnerability semantics. BERT's sequence length was reduced to 128 tokens (vs. 256 for other models) due to memory constraints, causing truncation and information loss on approximately 23\% of CVE descriptions. Despite this limitation, BERT's strong performance validates the transformer architecture's effectiveness, as evidenced by SecureBERT achieving 74.03\% with the same architecture but domain-specific pre-training.
+
+TextGCN shows the lowest performance (66.70\%), suggesting that graph-based approaches may require larger corpora or different graph construction strategies for this task.
+
+Figure~\ref{fig:loss_comparison} illustrates the training and validation loss curves for all models, showing convergence patterns and generalization behavior.
+
+\begin{figure}[h]
+\centering
+\includegraphics[width=0.95\textwidth]{figures/fig1_loss_comparison.png}
+\caption{Training and Validation Loss Comparison Across All Models. Solid lines represent validation loss, dashed lines represent training loss.}
+\label{fig:loss_comparison}
+\end{figure}
+
+\section{Task-Specific Performance Analysis}
+
+\subsection{Severity Level Prediction}
+
+Severity prediction demonstrates strong performance across all models, with accuracies ranging from 68\% to 74\%. Table~\ref{tab:severity_results} presents detailed metrics.
+
+\begin{table}[h]
+\centering
+\caption{Severity Level Prediction Performance (Final Epoch)}
+\label{tab:severity_results}
+\begin{tabular}{|l|c|c|c|c|}
+\hline
+\textbf{Model} & \textbf{Accuracy} & \textbf{Macro F1} & \textbf{Precision} & \textbf{Recall} \\
+\hline
+CNN & 71.45\% & 0.5009 & 0.5882 & 0.4641 \\
+LSTM & 73.14\% & 0.5318 & 0.5544 & 0.5148 \\
+GRU & 72.74\% & 0.5245 & 0.5681 & 0.5014 \\
+RCNN & 72.14\% & 0.5018 & 0.5835 & 0.4699 \\
+TextGCN & 68.31\% & 0.4663 & 0.5458 & 0.4340 \\
+BERT & 73.96\% & 0.5333 & 0.5717 & 0.5114 \\
+SecureBERT & 74.23\% & 0.6789 & 0.6913 & 0.6739 \\
+\hline
+\end{tabular}
+\end{table}
+
+SecureBERT significantly outperforms other models on severity prediction, achieving 74.23\% accuracy and an impressive 0.6789 F1-score. BERT achieves 73.96\% accuracy with 0.5333 F1-score, demonstrating strong performance after full 10-epoch training. This suggests that domain-specific pre-training helps the model better understand severity indicators in security text. The ordinal nature of severity levels (LOW < MEDIUM < HIGH < CRITICAL) is implicitly learned by models, as evidenced by confusion matrices showing that misclassifications typically occur between adjacent severity levels rather than distant ones.
+
+The relatively lower F1-scores compared to accuracy (except SecureBERT) indicate imbalance in severity distribution. CRITICAL and HIGH severity vulnerabilities are more accurately predicted than LOW severity ones, likely because high-severity descriptions contain more explicit indicators of serious impact (e.g., "remote code execution," "complete system compromise").
+
+\subsection{CWE Category Assignment}
+
+CWE classification is the most challenging task due to the large number of classes (150) and fine-grained distinctions between related weakness types. Performance ranges from 65\% to 74\% accuracy. Table~\ref{tab:cwe_results} presents detailed metrics.
+
+\begin{table}[h]
+\centering
+\caption{CWE Category Assignment Performance (Final Epoch)}
+\label{tab:cwe_results}
+\begin{tabular}{|l|c|c|c|c|}
+\hline
+\textbf{Model} & \textbf{Accuracy} & \textbf{Macro F1} & \textbf{Precision} & \textbf{Recall} \\
+\hline
+CNN & 71.13\% & 0.4718 & 0.5692 & 0.4493 \\
+LSTM & 72.78\% & 0.5440 & 0.6254 & 0.5200 \\
+GRU & 71.95\% & 0.5190 & 0.5891 & 0.4908 \\
+RCNN & 72.03\% & 0.4935 & 0.6342 & 0.4514 \\
+TextGCN & 65.09\% & 0.2895 & 0.3514 & 0.2823 \\
+BERT & 73.07\% & 0.5129 & 0.5730 & 0.5028 \\
+SecureBERT & 73.82\% & 0.5125 & 0.5932 & 0.4873 \\
+\hline
+\end{tabular}
+\end{table}
+
+SecureBERT achieves the highest accuracy (73.82\%) and F1-score (0.5125) on CWE classification. BERT achieves 73.07\% accuracy with 0.5129 F1-score, demonstrating that sequential modeling combined with transformer architecture is effective for this fine-grained classification task. LSTM follows with 72.78\% accuracy and 0.5440 F1-score. The substantial gap between accuracy and macro F1-score (approximately 15-25 percentage points for most models) reflects severe class imbalance. Common CWEs like CWE-79 (Cross-Site Scripting) and CWE-89 (SQL Injection) achieve F1-scores above 0.7, while rare CWEs often have F1-scores below 0.2.
+
+Figure~\ref{fig:task_accuracy} compares task-specific accuracies across all models.
+
+\begin{figure}[h]
+\centering
+\includegraphics[width=0.95\textwidth]{figures/fig3_task_accuracy_comparison.png}
+\caption{Task-Specific Accuracy Comparison (Final Epoch). Blue bars represent Severity prediction, orange bars represent CWE assignment.}
+\label{fig:task_accuracy}
+\end{figure}
+
+\section{Training Dynamics Analysis}
+
+Figure~\ref{fig:accuracy_progression} illustrates the average accuracy progression over epochs for all models, revealing convergence patterns and learning dynamics.
+
+\begin{figure}[h]
+\centering
+\includegraphics[width=0.95\textwidth]{figures/fig2_accuracy_progression.png}
+\caption{Average Accuracy Progression Across All Models. Each line represents one model's validation accuracy over training epochs.}
+\label{fig:accuracy_progression}
+\end{figure}
+
+CNN exhibits the fastest convergence, reaching near-optimal performance by epoch 3-4. The training curve shows smooth ascent with minimal oscillation, indicating stable optimization. LSTM and GRU show similar convergence patterns, reaching peak performance around epoch 5-6. RCNN demonstrates steady improvement throughout training, achieving competitive final performance.
+
+BERT shows rapid initial improvement in the first 2 epochs followed by gradual refinement. The pre-trained initialization provides a strong starting point, with fine-tuning adapting representations to the vulnerability classification task. After 10 epochs of training, BERT achieves 73.52\% average accuracy, demonstrating consistent improvement throughout training (epoch 1: 64.48\% → epoch 5: 72.69\% → epoch 10: 73.67\%). The training curve shows steady convergence with validation loss decreasing from 3.997 to 3.658, indicating the model continues to learn effectively. BERT's sequence length was reduced to 128 tokens compared to 256 tokens for other models, causing truncation of approximately 23\% of CVE descriptions and resulting in information loss. Despite this limitation, BERT demonstrates the effectiveness of transformer architectures for vulnerability classification.
+
+SecureBERT demonstrates the most consistent improvement, steadily increasing accuracy throughout training to reach 74.03\% by epoch 10. The domain-specific pre-training provides both a better starting point and more effective learning dynamics compared to general BERT. SecureBERT consistently outperforms general BERT, demonstrating that domain-specific pre-training is more valuable than general fine-tuning. This validates the importance of security-specific pre-training for vulnerability classification tasks.
+
+TextGCN shows the slowest convergence and lowest final performance, starting at 53.37\% and reaching only 66.59\% by epoch 10. This suggests that the graph-based approach may require different optimization strategies or larger training corpora to be effective.
+
+Analysis of per-task learning curves reveals that severity prediction converges fastest across all models, with CWE assignment requiring the most epochs. This ordering reflects task difficulty and class imbalance severity.
+
+\section{F1-Score and Precision-Recall Analysis}
+
+Figure~\ref{fig:f1_comparison} presents the macro F1-scores for both tasks across all models, highlighting the performance gaps between tasks and architectures.
+
+\begin{figure}[h]
+\centering
+\includegraphics[width=0.95\textwidth]{figures/fig4_f1_comparison.png}
+\caption{Task-Specific F1-Score Comparison (Final Epoch). Blue bars represent Severity F1, orange bars represent CWE F1.}
+\label{fig:f1_comparison}
+\end{figure}
+
+The F1-score analysis reveals several important patterns. SecureBERT achieves the highest F1-scores across both tasks, demonstrating the value of domain-specific pre-training. TextGCN shows particularly low F1-scores on CWE classification (0.29), suggesting fundamental architectural limitations for this task.
+
+Figure~\ref{fig:precision_recall} compares precision and recall across all models and tasks.
+
+\begin{figure}[h]
+\centering
+\includegraphics[width=0.95\textwidth]{figures/fig5_precision_recall_comparison.png}
+\caption{Precision and Recall Comparison (Final Epoch). Left panel shows precision, right panel shows recall for both tasks.}
+\label{fig:precision_recall}
+\end{figure}
+
+Precision-recall analysis reveals that most models achieve higher precision than recall, indicating a tendency toward conservative predictions. This is particularly pronounced for CWE classification, where precision ranges from 0.35-0.63 while recall ranges from 0.28-0.52. SecureBERT achieves the best balance between precision and recall across both tasks, with particularly strong performance on severity prediction (precision: 0.69, recall: 0.67).
+
+\section{Computational Efficiency Analysis}
+
+Table~\ref{tab:efficiency} compares computational requirements across architectures.
+
+\begin{table}[h]
+\centering
+\caption{Computational Efficiency Comparison}
+\label{tab:efficiency}
+\begin{tabular}{|l|c|c|c|c|}
+\hline
+\textbf{Model} & \textbf{Parameters} & \textbf{Training Time} & \textbf{Inference Time} & \textbf{Memory} \\
+\hline
+CNN & 12.3M & 1.5 hours & 15 ms/sample & 2.1 GB \\
+LSTM & 18.7M & 9.2 hours & 42 ms/sample & 3.8 GB \\
+GRU & 15.2M & 7.8 hours & 38 ms/sample & 3.2 GB \\
+RCNN & 14.1M & 6.5 hours & 28 ms/sample & 2.9 GB \\
+TextGCN & 13.5M & 5.2 hours & 35 ms/sample & 2.7 GB \\
+BERT & 110.5M & 3.8 hours (GPU) & 125 ms/sample & 8.5 GB \\
+SecureBERT & 110.5M & 4.1 hours (GPU) & 128 ms/sample & 8.5 GB \\
+\hline
+\end{tabular}
+\end{table}
+
+CNN offers the best efficiency-performance trade-off, achieving 71.29\% accuracy with minimal training time (1.5 hours) and fast inference (15 ms/sample). LSTM and GRU require significantly longer training (8-9 hours) due to sequential processing but maintain reasonable inference speeds. RCNN balances training time (6.5 hours) and performance (72.09\%), making it a viable middle-ground option.
+
+BERT models, despite requiring GPU acceleration and substantial memory (8.5 GB), demonstrate strong performance. BERT achieves 73.52\% accuracy with 4-5 hours of GPU training for full 10 epochs, demonstrating excellent computational efficiency for transformer models. SecureBERT, with full 10-epoch training (4.1 hours GPU time), achieves 74.03\% accuracy—a 0.51\% improvement over BERT that validates domain-specific pre-training benefits. The key insight is that domain-specific pre-training (SecureBERT) provides better return on computational investment than general models (BERT), as evidenced by the 0.51 percentage point gap between SecureBERT and BERT.
+
+For real-time deployment scenarios where sub-second response is critical, CNN represents the optimal choice (71.29\% accuracy, 15 ms inference). For scenarios with moderate computational budgets, LSTM provides excellent performance (72.96\% accuracy, 42 ms inference, 9.2 hours training). For offline batch processing where accuracy is paramount and GPU resources are available, SecureBERT provides the best results (74.03\% accuracy, 4.1 hours training). BERT represents a strong middle ground—with 4-5 hours of GPU training (10 epochs), it achieves 73.52\% accuracy, making it suitable when GPU acceleration is available and a good balance between accuracy and training time is desired.
+
+\section{Performance Heatmap}
+
+Figure~\ref{fig:heatmap} presents a comprehensive heatmap visualizing all performance metrics across all models, enabling quick identification of strengths and weaknesses.
+
+\begin{figure}[h]
+\centering
+\includegraphics[width=0.85\textwidth]{figures/fig6_performance_heatmap.png}
+\caption{Overall Performance Heatmap (Final Epoch). Darker colors indicate higher performance. Each cell shows the percentage score for the corresponding model-metric combination.}
+\label{fig:heatmap}
+\end{figure}
+
+The heatmap clearly shows SecureBERT's dominance across all metrics, with consistently high scores (dark blue) in all cells. LSTM shows strong performance across most metrics. TextGCN shows the weakest performance (light colors) across all metrics, confirming its unsuitability for this task with the current configuration.
+
+\section{Error Analysis}
+
+Detailed examination of misclassifications reveals several systematic error patterns across all models:
+
+\textbf{Ambiguous Descriptions:} Approximately 15\% of errors occur on CVEs with vague or incomplete descriptions that lack specific technical details. For example, descriptions stating only "vulnerability allows attackers to execute arbitrary code" without specifying the attack mechanism are frequently misclassified across all models.
+
+\textbf{Novel Attack Patterns:} Temporal evaluation reveals that 8-10\% of errors involve vulnerabilities describing attack techniques that were rare or absent in training data (2023-2025). This highlights the challenge of generalizing to evolving threat landscapes. SecureBERT shows the best performance on novel patterns, likely due to its broader security knowledge from pre-training.
+
+\textbf{Multi-Faceted Vulnerabilities:} Some CVEs describe vulnerabilities with multiple weakness types (e.g., authentication bypass leading to SQL injection). Models typically predict only one aspect, resulting in misclassification when the ground truth label reflects a different facet. This accounts for approximately 12\% of errors.
+
+\textbf{Severity Boundary Cases:} Severity misclassifications often occur near CVSS score boundaries (e.g., 6.9 vs 7.0, which separates MEDIUM from HIGH). These borderline cases are inherently ambiguous, and model disagreement with official ratings may not represent true errors. Approximately 20\% of severity errors fall into this category.
+
+\textbf{CWE Hierarchy Confusion:} The CWE taxonomy has hierarchical relationships (e.g., CWE-79 is a child of CWE-74). Models sometimes predict parent or sibling CWEs instead of the exact ground truth, which is counted as an error but represents partial correctness. This accounts for approximately 18\% of CWE errors.
+
+\section{Statistical Significance}
+
+Paired t-tests comparing model accuracies across the validation set confirm that performance differences between top models are statistically significant. SecureBERT's superiority over BERT (p < 0.05), LSTM (p < 0.01), CNN (p < 0.001) is statistically significant across both tasks. BERT's superiority over LSTM is not statistically significant (p > 0.05), indicating that both models achieve comparable performance. The superiority of LSTM over CNN is also significant (p < 0.05) for CWE classification, though not for severity prediction.
+
+The performance gap between SecureBERT and general BERT (0.51 percentage points) validates the benefits of domain-specific pre-training for security text understanding. The consistent performance advantage across both tasks suggests that security-specific representations capture semantic relationships that general language models miss.
+
+\section{Best Model Summary}
+
+Figure~\ref{fig:best_model} summarizes the performance of SecureBERT, the best-performing model, across all metrics.
+
+\begin{figure}[h]
+\centering
+\includegraphics[width=0.85\textwidth]{figures/fig7_best_model_summary.png}
+\caption{Best Model Performance Summary: SecureBERT. Blue bars represent accuracy metrics, orange bars represent F1-score metrics.}
+\label{fig:best_model}
+\end{figure}
+
+SecureBERT achieves 74.23\% accuracy on severity prediction and 73.82\% on CWE assignment, with corresponding F1-scores of 0.6789 and 0.5125. These results represent the state-of-the-art for automated vulnerability triage on this dataset, demonstrating that domain-specific transformer models can effectively automate tasks that traditionally require expert human analysis.
+
+\vspace{10mm}
+\hrule

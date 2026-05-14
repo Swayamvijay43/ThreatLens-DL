@@ -1,0 +1,79 @@
+\newpage
+\chapter{Introduction and Problem Definition}
+
+\section{Background}
+
+The National Vulnerability Database (NVD) publishes tens of thousands of CVEs annually, each requiring expert analysis for attack mechanism, severity rating, and CWE classification. Manual assessment is time-consuming, subjective, and cannot scale with disclosure rates. This creates backlogs, inconsistencies, and delayed security responses.
+
+Neural architectures (RNNs, CNNs, GNNs, Transformers) enable automated processing of vulnerability descriptions into structured threat intelligence.
+
+\section{Motivation}
+
+\begin{itemize}
+    \item \textbf{Volume:} Over 28,000 CVEs disclosed in 2023 alone~\cite{li2023cybersec}; manual processing creates significant backlogs
+    \item \textbf{Speed:} Exploits appear within hours; delayed triage extends exposure windows
+    \item \textbf{Consistency:} Analysts classify identical vulnerabilities differently; automation ensures reproducibility~\cite{brown2024reproducibility}
+    \item \textbf{Scalability:} Human resources cannot match exponentially growing disclosure rates
+    \item \textbf{Explainability:} Analysts require interpretable predictions for trust and validation~\cite{liu2023explainable}
+\end{itemize}
+
+\section{Problem Statement}
+
+\textit{Given an unstructured natural language description of a software vulnerability, automatically predict its severity level and CWE classification using deep learning techniques, while ensuring reproducibility, explainability, and temporal generalization capability.}
+
+Two interrelated classification tasks:
+
+\subsection{Severity Level Prediction}
+
+Estimate CVSS-based severity: LOW (0.1-3.9), MEDIUM (4.0-6.9), HIGH (7.0-8.9), CRITICAL (9.0-10.0). Model infers severity from attack complexity, privileges, and CIA impacts.
+
+\subsection{CWE Category Assignment}
+
+Map to primary CWE identifier, distinguishing related categories (CWE-79, CWE-89, CWE-119). Top-150 CWEs plus "Other" = 151 classes covering 85-90\% of samples.
+
+\subsection{Multi-Task Learning Requirement}
+
+Single unified model for both tasks. Shared encoder learns general vulnerability semantics; task-specific heads maintain prediction capabilities. Benefits: parameter efficiency, knowledge transfer, computational savings.
+
+\subsection{Temporal Generalization Challenge}
+
+Models train on 2023-2025 (~95,000 CVEs) and test on 2026 (~31,000 CVEs). Temporal splitting prevents artificially inflated performance from random splits. Recent research demonstrates that temporal evaluation is critical, as random splits can overestimate performance by 10-15\%~\cite{park2024temporal}.
+
+\subsection{Architectural Comparison Requirement}
+
+The problem includes systematic comparison of seven distinct neural encoder architectures under identical experimental conditions:
+
+\begin{itemize}
+    \item \textbf{CNN:} Convolutional neural network with parallel filters (kernel sizes 2, 3, 4)
+    \item \textbf{LSTM:} Bidirectional Long Short-Term Memory with attention mechanism
+    \item \textbf{GRU:} Bidirectional Gated Recurrent Unit with attention mechanism
+    \item \textbf{RCNN:} Recurrent Convolutional Neural Network (hybrid architecture)
+    \item \textbf{TextGCN:} Text Graph Convolutional Network
+    \item \textbf{BERT:} Bidirectional Encoder Representations from Transformers (general pre-training)
+    \item \textbf{SecureBERT:} Domain-adapted BERT pre-trained on security corpora
+\end{itemize}
+
+Enables objective assessment of efficiency-accuracy-generalization trade-offs. Recent comparative studies~\cite{kumar2023transformer,zhao2024securebert} demonstrate the superiority of domain-adapted transformers, though comprehensive multi-architecture comparisons remain limited.
+
+\subsection{Explainability and Interpretability}
+
+LIME feature attribution, TF-IDF retrieval of similar CVEs, and confidence scores. Recent advances in explainable AI for cybersecurity~\cite{liu2023explainable,singh2023lime} emphasize the importance of multiple complementary explanation techniques for building analyst trust.
+
+\subsection{Reproducibility Requirements}
+
+Fixed seeds, identical conditions (splits/hyperparameters/metrics), comprehensive logging, checkpoint management.
+
+\subsection{Problem Scope and Constraints}
+
+\textbf{Input:} English NVD descriptions (50-500 words, unstructured).
+
+\textbf{Output:} Severity (4 classes), CWE (151 classes), confidence scores.
+
+\textbf{Data:} 126,644 CVEs (2023-2026); train: ~95k (2023-2025), val: ~14k (15\%), test: ~31k (2026).
+
+\textbf{Targets:} Competitive accuracy, temporal generalization, interpretability, reproducibility.
+
+\textbf{Constraints:} Consumer hardware, reasonable training time, fast inference.
+
+\vspace{10mm}
+\hrule

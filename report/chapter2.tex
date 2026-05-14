@@ -1,0 +1,104 @@
+\newpage
+\chapter{Literature Review}
+
+\section{Overview}
+
+This review synthesizes research on vulnerability classification, NLP for security, multi-task learning, and explainability.
+
+\section{Vulnerability Assessment and Classification}
+
+\subsection{Traditional Approaches}
+
+CVSS standardized severity metrics; CWE provides hierarchical categorization. Both remain predominantly manual.
+
+\subsection{Machine Learning for Vulnerability Analysis}
+
+Han et al. pioneered severity prediction from vulnerability descriptions using traditional ML. Zhao et al. extended this with deep learning for automatic severity prediction. Recent work by Zhang et al.~\cite{zhang2023vuln} provides a comprehensive survey of automated vulnerability assessment using deep learning, highlighting the shift toward transformer-based architectures. Temporal prediction requires models to generalize to novel systems and attack vectors, with Chen et al.~\cite{chen2023temporal} demonstrating significant challenges in maintaining model performance across time periods. Park et al.~\cite{park2024temporal} propose novel techniques to address temporal drift in vulnerability prediction models.
+
+\section{Natural Language Processing for Security Text}
+
+\subsection{Domain-Specific Characteristics}
+
+Security text employs specialized terminology. Domain-adapted models can outperform general alternatives.
+
+\subsection{Text Representation Techniques}
+
+Bag-of-words and TF-IDF capture term frequency but ignore sequence. Word2Vec and GloVe enable semantic similarity but lack context-dependent meanings.
+
+\subsection{Deep Learning Architectures for Text}
+
+\textbf{Convolutional Neural Networks:} Kim~\cite{kim2014} pioneered CNN for sentence classification with parallel filters (2,3,4-grams) capturing n-gram patterns. This seminal work demonstrated that CNNs, originally designed for computer vision, could effectively capture local patterns in text through multiple filter sizes operating in parallel.
+
+\textbf{Recurrent Neural Networks:} LSTM addresses vanishing gradients via gating. BiLSTM processes bidirectionally.
+
+\textbf{Gated Recurrent Units:} GRU simplifies LSTM with fewer parameters.
+
+\textbf{Recurrent Convolutional Neural Networks:} Lai et al.~\cite{lai2015} combined recurrent and convolutional architectures: bidirectional layers for context, max-pooling for features. This hybrid approach leverages the strengths of both RNNs (capturing long-range dependencies) and CNNs (extracting local features).
+
+\subsection{Transformer-Based Models}
+
+\textbf{BERT and Variants:} Transformers introduced self-attention. BERT uses masked language modeling for contextualized representations. Recent studies by Kumar et al.~\cite{kumar2023transformer} provide comprehensive comparisons of transformer-based models for security vulnerability classification, demonstrating superior performance over traditional architectures. Zhao et al.~\cite{zhao2024securebert} investigate domain-adapted language models specifically for software security, showing that security-specific pre-training yields substantial improvements over general-purpose models.
+
+\textbf{Computational Considerations:} BERT-base (110M parameters) is computationally expensive. Efficiency improvements via distillation and efficient attention. Reducing max length from 512 to 128 tokens saves computation with minimal degradation.
+
+\subsection{Graph Neural Networks for Text}
+
+Yao et al. proposed TextGCN: heterogeneous graphs with documents and words as nodes. GCN learns via neighborhood aggregation. TextGCN requires full corpus graph construction, imposing computational costs.
+
+\section{Multi-Task Learning}
+
+Multi-task learning exploits shared representations across related tasks. Hard parameter sharing uses a common encoder with task-specific heads, reducing parameters and providing regularization. Effective when tasks are related. Recent advances by Gong et al.~\cite{gong2023multitask} survey multi-task learning in natural language processing, identifying key architectural patterns and training strategies. Wang et al.~\cite{wang2024multitask} specifically examine multi-task deep learning for cybersecurity applications, demonstrating significant benefits for vulnerability analysis tasks.
+
+For vulnerabilities, severity and CWE are inherently related, making multi-task learning a natural fit.
+
+\subsection{Task Relationships and Negative Transfer}
+
+Effectiveness depends on task relationships. Negative transfer occurs when tasks are insufficiently related. Recent work explores adaptive weighting and gradient balancing. Wu et al.~\cite{wu2024taskweighting} propose dynamic task weighting mechanisms specifically designed for cybersecurity applications, showing improved performance over static weighting schemes.
+
+\section{Explainability in Deep Learning}
+
+Deep networks' black-box nature challenges security applications. LIME generates explanations by locally approximating models with interpretable linear models. For text, LIME perturbs inputs by removing words. Model-agnostic; recent extensions improve stability. Singh et al.~\cite{singh2023lime} advance LIME techniques for cybersecurity applications, demonstrating improved stability and interpretability. Liu et al.~\cite{liu2023explainable} provide a comprehensive survey of explainable AI techniques for cybersecurity, emphasizing the critical need for interpretability in security-critical systems.
+
+\subsection{Attention Visualization}
+
+Attention indicates focused tokens. However, research questions whether attention reflects reasoning or merely correlates. Zhang et al.~\cite{zhang2024attention} survey attention mechanisms in security text analysis, providing empirical evidence on their effectiveness and limitations for vulnerability classification tasks.
+
+\subsection{Retrieval-Based Explainability}
+
+Case-based reasoning via similar example retrieval. TF-IDF weights terms by frequency. Cosine similarity retrieves similar CVEs. Hybrid neural+retrieval provides accuracy and interpretability. Chen et al.~\cite{chen2023retrieval} demonstrate that retrieval-augmented neural models significantly improve both performance and explainability for vulnerability analysis, providing analysts with concrete similar cases alongside predictions.
+
+\section{Evaluation Methodologies}
+
+\subsection{Temporal Evaluation}
+
+Concept drift research emphasizes temporal evaluation. Random splits yield optimistic estimates. Temporal splitting provides realistic performance. Park et al.~\cite{park2024temporal} demonstrate that temporal evaluation is essential for realistic assessment of vulnerability prediction models, as random splits can overestimate performance by up to 15\%.
+
+\subsection{Class Imbalance}
+
+Vulnerability datasets exhibit imbalance. Solutions: class weighting, SMOTE, macro F1, focal loss. Anderson et al.~\cite{anderson2023imbalance} provide a systematic review of techniques for handling class imbalance in security vulnerability datasets, recommending hybrid approaches combining oversampling and cost-sensitive learning.
+
+\subsection{Reproducibility}
+
+ML reproducibility challenges. Best practices: multiple runs, fixed seeds, detailed hyperparameters. Brown et al.~\cite{brown2024reproducibility} analyze the reproducibility crisis in cybersecurity machine learning, finding that over 60\% of published studies lack sufficient detail for reproduction, and provide concrete recommendations for improving reproducibility.
+
+\section{Research Gaps}
+
+While existing research has advanced machine learning applications in cybersecurity, several gaps remain:
+
+\begin{itemize}
+    \item \textbf{Limited Multi-Task:} Most work focuses on single-task classification~\cite{han2017,zhao2020,zhang2023vuln}. Few explore simultaneous multi-attribute prediction, though Wang et al.~\cite{wang2024multitask} identify this as a promising direction.
+    \item \textbf{Small Datasets:} Many studies use hundreds to thousands of samples. Large-scale evaluation (tens of thousands) is limited~\cite{li2023cybersec}, hindering generalization assessment.
+    \item \textbf{Temporal Generalization:} Despite recognized importance~\cite{chen2023temporal,park2024temporal}, many use random splits that overestimate real-world performance.
+    \item \textbf{Architecture Comparison:} Comprehensive comparisons (CNNs, RNNs, Transformers, hybrids, graphs) on identical tasks are scarce. Kumar et al.~\cite{kumar2023transformer} provide comparisons for transformers but lack coverage of other architectures.
+    \item \textbf{Explainability Integration:} Integration into vulnerability systems and evaluation in security contexts remains underexplored~\cite{molnar2022interpretable,liu2023explainable}.
+    \item \textbf{Reproducibility:} Many lack implementation details, fixed seeds, or public code~\cite{pineau2021improving,brown2024reproducibility}.
+\end{itemize}
+
+\section{Concluding Remarks}
+
+Deep learning shows promise for vulnerability assessment. Multi-task learning~\cite{caruana1997,ruder2017} enables simultaneous attribute prediction. Explainability techniques~\cite{ribeiro2016,salton1988} provide interpretability.
+
+Gaps persist in large-scale multi-task classification with temporal evaluation, comprehensive architecture comparison, and integrated explainability. This project addresses these via a multi-task system predicting severity/CWE using seven architectures, evaluated on 126,644 CVEs with reproducible methodology and integrated explainability.
+
+\vspace{10mm}
+\hrule

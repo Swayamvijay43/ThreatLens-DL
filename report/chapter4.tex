@@ -1,0 +1,120 @@
+\newpage
+\chapter{System Architecture and Model Design}
+
+\section{Overall System Architecture}
+
+The system architecture follows a modular pipeline design with six primary modules that interact through well-defined interfaces:
+
+\textbf{Data Acquisition Module:} Loads CVE records from NIST NVD JSON files, implementing automatic file discovery and robust parsing. Produces structured DataFrames for downstream processing.
+
+\textbf{Preprocessing Module:} Transforms raw text into neural network inputs through normalization, tokenization, vocabulary construction, and sequence encoding. Maintains vocabulary state for consistent processing across data splits.
+
+\textbf{Label Management Module:} Handles target variable preparation through data-driven label discovery, CVSS-to-severity mapping, and top-K CWE selection. Ensures no information leakage by fitting encoders exclusively on training data.
+
+\textbf{Model Training Module:} Implements the multi-task learning framework, supporting seven encoder architectures through a unified interface. Manages training loops, loss computation, backpropagation, and checkpoint saving with early stopping.
+
+\textbf{Evaluation Module:} Computes comprehensive metrics (accuracy, F1-scores, precision, recall, confusion matrices) and generates visualizations. Supports both validation-set monitoring and final test-set evaluation.
+
+\textbf{Explainability Module:} Provides LIME-based feature attribution and TF-IDF retrieval for interpretable predictions. Operates independently of neural models, applicable to any trained architecture.
+
+\section{Multi-Task Learning Architecture}
+
+The core of the system is a multi-task learning architecture that simultaneously predicts two related attributes from a single input. This architecture employs hard parameter sharing, where a single encoder processes the input and multiple task-specific heads produce predictions.
+
+\subsection{Shared Encoder Design}
+
+The shared encoder transforms variable-length text sequences into fixed-dimensional representations. All seven implementations follow a common pattern: embedding layer → processing (sequential/convolutional/attention) → pooling → fixed output.
+
+\textbf{Embedding Layer:} Maps token IDs to dense vectors. Non-BERT architectures use 128-dimensional randomly initialized embeddings learned during training. BERT-based models use pre-trained 768-dimensional embeddings that are fine-tuned.
+
+\textbf{Processing Mechanisms:}
+\begin{itemize}
+    \item \textbf{CNN:} Parallel 1D convolutions (kernels 2,3,4) capture multi-scale n-grams, followed by ReLU and max-pooling. Output: 384-dim.
+    \item \textbf{LSTM/GRU:} Bidirectional recurrent processing (2 layers, 256 units/direction) captures sequential dependencies. Output: 512-dim.
+    \item \textbf{RCNN:} BiLSTM followed by 1D convolutions combines sequential and local pattern detection. Output: 128-dim.
+    \item \textbf{TextGCN:} Graph convolutions over document-word graph leverage corpus-level relationships. Output: 256-dim.
+    \item \textbf{BERT/SecureBERT:} 12-layer transformers with self-attention. [CLS] token representation serves as output. Output: 768-dim.
+\end{itemize}
+
+\subsection{Task-Specific Prediction Heads}
+
+Two separate prediction heads transform the shared encoder output into task-specific predictions. Each head consists of a two-layer feedforward network with ReLU activation and dropout for regularization.
+
+The \textbf{severity head} maps encoder output through a hidden layer to 4 logits corresponding to LOW, MEDIUM, HIGH, and CRITICAL severity levels. A softmax activation converts logits to a probability distribution. During training, cross-entropy loss measures the discrepancy between predicted probabilities and true labels. During inference, the class with highest probability is selected as the prediction. The ordinal nature of severity levels (LOW < MEDIUM < HIGH < CRITICAL) is not explicitly encoded in the architecture, but the model can learn this ordering from data patterns.
+
+The \textbf{CWE head} maps encoder output through a hidden layer to 150 logits corresponding to the top 150 CWEs. This is the most challenging task due to the large number of classes and fine-grained distinctions between related CWEs. The same softmax and cross-entropy approach is used, but the larger output dimension increases the head's parameter count.
+
+Both heads operate independently on the shared encoder representation. There is no direct interaction between heads during forward propagation. However, during backpropagation, gradients from both loss terms flow back through the shared encoder, allowing both tasks to influence the learned representations.
+
+\subsection{Multi-Task Loss Formulation}
+
+The multi-task loss combines individual task losses into a single objective through unweighted summation:
+
+\begin{equation}
+\mathcal{L}_{total} = \mathcal{L}_{severity} + \mathcal{L}_{cwe}
+\end{equation}
+
+This treats both tasks as equally important. Each component loss is standard cross-entropy:
+
+\begin{equation}
+\mathcal{L}_{task} = -\frac{1}{N}\sum_{i=1}^{N} \sum_{c=1}^{C} y_{i,c} \log(\hat{y}_{i,c})
+\end{equation}
+
+where $N$ is batch size, $C$ is number of classes, $y_{i,c}$ is the true label (one-hot encoded), and $\hat{y}_{i,c}$ is the predicted probability for class $c$ of sample $i$.
+
+\section{Encoder Architecture Summary}
+
+Detailed mathematical formulations for all encoder architectures are provided in Chapter 5. This section summarizes key architectural characteristics:
+
+\begin{table}[h]
+\centering
+\caption{Encoder Architecture Comparison}
+\begin{tabular}{lcccc}
+\hline
+\textbf{Model} & \textbf{Output Dim} & \textbf{Parameters} & \textbf{Key Mechanism} & \textbf{Complexity} \\
+\hline
+CNN & 384 & $\sim$6-8M & Parallel n-gram filters & $O(L)$ \\
+LSTM & 512 & $\sim$15-19M & Bidirectional recurrence & $O(L)$ \\
+GRU & 512 & $\sim$12-16M & Simplified gating & $O(L)$ \\
+RCNN & 128 & $\sim$10-14M & Hybrid RNN+CNN & $O(L)$ \\
+TextGCN & 256 & $\sim$8-12M & Graph convolution & $O(L)$ \\
+BERT & 768 & $\sim$110M & Self-attention & $O(L^2)$ \\
+SecureBERT & 768 & $\sim$110M & Domain-adapted & $O(L^2)$ \\
+\hline
+\end{tabular}
+\end{table}
+
+\textbf{CNN:} Most computationally efficient due to parallelizable convolutions. Captures local n-gram patterns effectively. Suitable for resource-constrained deployment.
+
+\textbf{LSTM/GRU:} Sequential processing captures long-range dependencies. GRU trains 10-15\% faster than LSTM with comparable performance. Suitable when sequential context is critical.
+
+\textbf{RCNN:} Combines strengths of recurrent and convolutional processing. Moderate computational cost with balanced performance.
+
+\textbf{TextGCN:} Leverages corpus-level word co-occurrence patterns. Requires full corpus graph construction, limiting incremental learning applicability.
+
+\textbf{BERT/SecureBERT:} Highest parameter count and computational requirements. SecureBERT's domain-specific pre-training provides consistent improvements over general BERT on security text.
+
+\section{Ensemble Architecture}
+
+Beyond individual encoders, the system implements an ensemble predictor that combines predictions from multiple models. The ensemble uses simple averaging of softmax outputs from all available models.
+
+For each input, each model produces three probability distributions (one per task). The ensemble averages these distributions across models:
+
+\begin{equation}
+P_{ensemble}(c|x) = \frac{1}{M}\sum_{m=1}^{M} P_m(c|x)
+\end{equation}
+
+where $M$ is the number of models, $P_m(c|x)$ is the probability assigned to class $c$ by model $m$, and $P_{ensemble}(c|x)$ is the final ensemble probability.
+
+The predicted class is the one with highest ensemble probability. This approach leverages the complementary strengths of different architectures—CNNs capture local patterns, RNNs model sequential dependencies, transformers capture long-range interactions, and TextGCN leverages corpus-level statistics.
+
+\section{Design Rationale}
+
+The multi-task architecture leverages the inherent relationships between vulnerability attributes: attack mechanisms influence both severity and weakness categories. Hard parameter sharing provides parameter efficiency and implicit regularization, particularly valuable given limited training data for rare vulnerability types.
+
+The diversity of encoder architectures enables systematic comparison of inductive biases: CNNs assume local patterns dominate, RNNs assume sequential dependencies matter, RCNN combines both, transformers capture long-range interactions, and TextGCN leverages corpus-level relationships. Evaluating all approaches on identical tasks reveals which biases suit vulnerability text.
+
+Temporal evaluation ensures realistic performance assessment. Random splitting allows memorization of specific software products or vendors appearing in both splits. Temporal splitting forces generalization to future vulnerabilities with novel software systems or attack techniques, reflecting real-world deployment where models predict characteristics of newly disclosed vulnerabilities.
+
+\vspace{10mm}
+\hrule

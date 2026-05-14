@@ -1,0 +1,65 @@
+\newpage
+\chapter{Implementation Details}
+
+\section{Technology Stack and Development Environment}
+
+Python 3.8+, PyTorch 2.0, HuggingFace Transformers 4.30+, Scikit-learn 1.3+, Pandas 2.0+, NumPy 1.24+, LIME 0.2+, Matplotlib 3.7+, Seaborn 0.12+.
+
+\section{Project Structure and Code Organization}
+
+Modular architecture with functional directories.
+
+\subsection{Data Pipeline (\texttt{data/})}
+
+\textbf{CVELoader:} Auto-discovers NVD JSON 2.0 files, extracts CVEs to DataFrames.
+
+\textbf{TextPreprocessor:} Normalization, tokenization, vocabulary (top 50k tokens), sequence encoding (256 tokens). State → \texttt{checkpoints/preprocessor.pkl}.
+
+\textbf{LabelManager:} Data-driven label discovery, encoding. Three \texttt{LabelEncoder}s. State → \texttt{checkpoints/labels.pkl}.
+
+\subsection{Neural Network Architectures (\texttt{models/})}
+
+Separate modules: CNN (384-dim), LSTM (512-dim), GRU (512-dim), RCNN (128-dim), TextGCN (256-dim), BERT (768-dim), SecureBERT (768-dim).
+
+\textbf{MultiTaskModel:} Wraps any encoder with three heads. Each head: two-layer FFN (ReLU, dropout 0.3, task-specific output dims).
+
+\subsection{Training Infrastructure (\texttt{training/})}
+
+\textbf{Trainer:} Training loop with early stopping. Per epoch: iterate batches → multi-task loss → backprop → Adam update → validate → save if improved → stop if no improvement (5 epochs). Logs → JSON in \texttt{logs/}.
+
+\textbf{Training Script:} CLI with args (model, split mode, seed, epochs, year ranges). Handles loading, instantiation, training, test evaluation. Confusion matrices → \texttt{analytics/}.
+
+\subsection{Retrieval and Ensemble (\texttt{retrieval/}, \texttt{ensemble/})}
+
+\textbf{TF-IDF Retrieval:} 10k-feature TF-IDF matrix (bigrams). Cosine similarity → top-K similar samples → majority voting.
+
+\textbf{Ensemble Predictor:} Combines multiple models. Per task: average softmax distributions element-wise.
+
+\subsection{Utilities and Explainability (\texttt{utils/})}
+
+\textbf{Explainability:} LIME feature attribution. 1,000 perturbed versions (random word removal) → predictions → local linear model.
+
+\textbf{Helpers:} Seed setting, device selection, logging.
+
+\subsection{Checkpoints and Logs}
+
+\textbf{Checkpoints:} PyTorch state dicts. Main dir: random splits; \texttt{checkpoints/retrain/}: seeded.
+
+\textbf{Logs:} JSON with per-epoch metrics.
+
+\textbf{Analytics:} Visualizations by model.
+
+\section{Configuration Management}
+
+\texttt{config.py} centralizes hyperparameters: vocab 50k, seq length 256, batch 32, LR 0.001 (CNN/LSTM/GRU/RCNN/TextGCN) / 0.00002 (BERT), epochs 10, dropout 0.3, embedding 128, LSTM/GRU hidden 256, CNN filters 128, filter sizes [2,3,4], TF-IDF features 10k.
+
+\section{API Server Implementation}
+
+\texttt{main.py}: FastAPI server exposing trained models via REST. Startup: load checkpoints, build TF-IDF index, initialize ensemble. Endpoints: GET / (docs), POST /predict (description + model choice → predictions + top-K CVEs), POST /explain (top-10 similar CVEs + scores).
+
+\section{Reproducibility Measures}
+
+Fixed seeds via \texttt{set\_seed()} (Python, NumPy, PyTorch). Deterministic algorithms. Explicit temporal splits (2023-2025 train, 2026 test). Checkpoint versioning (random vs seeded). Comprehensive logging with hyperparameters.
+
+\vspace{10mm}
+\hrule

@@ -1,0 +1,451 @@
+\newpage
+\chapter{Mathematical Models and Algorithms}
+
+\section{Problem Formalization}
+
+Input sequence $\mathbf{x} = (x_1, \ldots, x_L)$ where $x_i \in \{1, \ldots, |V|\}$, $L$ = sequence length. Learn two mappings:
+
+\begin{align}
+f_{severity}: \mathbb{R}^{L \times |V|} &\rightarrow \{1, 2, \ldots, C_{severity}\} \\
+f_{cwe}: \mathbb{R}^{L \times |V|} &\rightarrow \{1, 2, \ldots, C_{cwe}\}
+\end{align}
+
+where $C_{severity} = 4$, $C_{cwe} = 151$.
+
+Multi-task architecture factorizes each function: shared encoder $g$ extracts representations, task-specific classifiers $h_{task}$ produce predictions:
+
+\begin{align}
+f_{severity}(\mathbf{x}) &= h_{severity}(g(\mathbf{x})) \\
+f_{cwe}(\mathbf{x}) &= h_{cwe}(g(\mathbf{x}))
+\end{align}
+
+Encoder $g: \mathbb{R}^{L \times |V|} \rightarrow \mathbb{R}^d$ transforms sequences to $d$-dimensional vectors; classifier $h_{task}: \mathbb{R}^d \rightarrow \mathbb{R}^{C_{task}}$ produces class logits.
+
+\section{Neural Network Components}
+
+\subsection{Embedding Layer}
+
+Embedding converts token IDs to dense vectors:
+
+\begin{equation}
+\mathbf{E} = [\mathbf{e}_{x_1}, \mathbf{e}_{x_2}, \ldots, \mathbf{e}_{x_L}]
+\end{equation}
+
+where $\mathbf{e}_i \in \mathbb{R}^{d_e}$, $\mathbf{E} \in \mathbb{R}^{L \times d_e}$, $d_e = 128$. Parameters $\mathbf{W}_e \in \mathbb{R}^{|V| \times d_e}$ initialized from $\mathcal{N}(0, 0.01)$.
+
+\subsection{Convolutional Neural Network Encoder}
+
+CNN uses parallel filters to capture n-grams. Filter with kernel $k$, $n_f$ channels:
+
+\begin{equation}
+\mathbf{c}_i = \text{ReLU}(\mathbf{W}_c \cdot \mathbf{E}_{i:i+k-1} + \mathbf{b}_c)
+\end{equation}
+
+Max-pooling extracts prominent features:
+
+\begin{equation}
+\mathbf{p}_k = \max_{i \in [1, L-k+1]} \mathbf{C}_{:,i}
+\end{equation}
+
+Three parallel banks ($K = \{2, 3, 4\}$, $n_f = 128$ each) concatenated:
+
+\begin{equation}
+\mathbf{h}_{CNN} = [\mathbf{p}_2; \mathbf{p}_3; \mathbf{p}_4] \in \mathbb{R}^{384}
+\end{equation}
+
+\subsection{Long Short-Term Memory Network Encoder}
+
+LSTM processes sequences recurrently with gating~\cite{hochreiter1997}. At timestep $t$:
+
+\begin{align}
+\mathbf{f}_t &= \sigma(\mathbf{W}_f \cdot [\mathbf{h}_{t-1}; \mathbf{e}_t] + \mathbf{b}_f) \quad \text{(forget gate)} \\
+\mathbf{i}_t &= \sigma(\mathbf{W}_i \cdot [\mathbf{h}_{t-1}; \mathbf{e}_t] + \mathbf{b}_i) \quad \text{(input gate)} \\
+\tilde{\mathbf{c}}_t &= \tanh(\mathbf{W}_c \cdot [\mathbf{h}_{t-1}; \mathbf{e}_t] + \mathbf{b}_c) \quad \text{(candidate cell state)} \\
+\mathbf{c}_t &= \mathbf{f}_t \odot \mathbf{c}_{t-1} + \mathbf{i}_t \odot \tilde{\mathbf{c}}_t \quad \text{(cell state update)} \\
+\mathbf{o}_t &= \sigma(\mathbf{W}_o \cdot [\mathbf{h}_{t-1}; \mathbf{e}_t] + \mathbf{b}_o) \quad \text{(output gate)} \\
+\mathbf{h}_t &= \mathbf{o}_t \odot \tanh(\mathbf{c}_t) \quad \text{(hidden state)}
+\end{align}
+
+Bidirectional processing concatenates forward/backward states: $\mathbf{h}_t = [\overrightarrow{\mathbf{h}}_t; \overleftarrow{\mathbf{h}}_t] \in \mathbb{R}^{512}$.
+
+\subsection{Gated Recurrent Unit Encoder}
+
+GRU simplifies LSTM by merging gates~\cite{cho2014}. At timestep $t$:
+
+\begin{align}
+\mathbf{z}_t &= \sigma(\mathbf{W}_z \cdot [\mathbf{h}_{t-1}; \mathbf{e}_t] + \mathbf{b}_z) \quad \text{(update gate)} \\
+\mathbf{r}_t &= \sigma(\mathbf{W}_r \cdot [\mathbf{h}_{t-1}; \mathbf{e}_t] + \mathbf{b}_r) \quad \text{(reset gate)} \\
+\tilde{\mathbf{h}}_t &= \tanh(\mathbf{W}_h \cdot [\mathbf{r}_t \odot \mathbf{h}_{t-1}; \mathbf{e}_t] + \mathbf{b}_h) \quad \text{(candidate state)} \\
+\mathbf{h}_t &= (1 - \mathbf{z}_t) \odot \mathbf{h}_{t-1} + \mathbf{z}_t \odot \tilde{\mathbf{h}}_t \quad \text{(hidden state)}
+\end{align}
+
+Bidirectional: $\mathbf{h}_t = [\overrightarrow{\mathbf{h}}_t; \overleftarrow{\mathbf{h}}_t] \in \mathbb{R}^{512}$.
+
+\subsection{Recurrent Convolutional Neural Network Encoder}
+
+RCNN combines recurrent and convolutional operations~\cite{lai2015}. BiLSTM for context:
+
+\begin{equation}
+\mathbf{H}_{lstm} = \text{BiLSTM}(\mathbf{E}) \in \mathbb{R}^{L \times 2d_h}
+\end{equation}
+
+where $d_h = 128$. Then 1D convolution (kernel $k=3$):
+
+\begin{equation}
+\mathbf{C}_i = \text{ReLU}(\mathbf{W}_{conv} \cdot \mathbf{H}_{lstm,i:i+2} + \mathbf{b}_{conv})
+\end{equation}
+
+where $\mathbf{W}_{conv} \in \mathbb{R}^{n_f \times (3 \cdot 2d_h)}$, $n_f = 128$. Max-pooling:
+
+\begin{equation}
+\mathbf{h}_{RCNN} = \max_{i \in [1, L-2]} \mathbf{C}_i \in \mathbb{R}^{128}
+\end{equation}
+
+This hybrid leverages long-range dependencies (LSTM) and local n-grams (CNN).
+
+\subsection{Text Graph Convolutional Network Encoder}
+
+TextGCN constructs heterogeneous graphs~\cite{yao2019}. We simplify by treating documents independently. Embed input:
+
+\begin{equation}
+\mathbf{E} = \text{Embedding}(\mathbf{x}) \in \mathbb{R}^{L \times d_e}
+\end{equation}
+
+Mean pooling for document representation:
+
+\begin{equation}
+\mathbf{h}^{(0)} = \frac{1}{L}\sum_{i=1}^{L} \mathbf{e}_i \in \mathbb{R}^{d_e}
+\end{equation}
+
+Two GCN layers with ReLU:
+
+\begin{align}
+\mathbf{h}^{(1)} &= \text{Dropout}(\text{ReLU}(\mathbf{W}_{gc1}\mathbf{h}^{(0)} + \mathbf{b}_{gc1})) \\
+\mathbf{h}_{TextGCN} &= \text{Dropout}(\text{ReLU}(\mathbf{W}_{gc2}\mathbf{h}^{(1)} + \mathbf{b}_{gc2}))
+\end{align}
+
+where $\mathbf{W}_{gc1} \in \mathbb{R}^{256 \times 128}$, $\mathbf{W}_{gc2} \in \mathbb{R}^{256 \times 256}$. Final $\mathbf{h}_{TextGCN} \in \mathbb{R}^{256}$.
+
+\subsection{Attention Mechanism}
+
+Attention computes weighted aggregations over LSTM states~\cite{bahdanau2015}:
+
+\begin{align}
+\mathbf{u}_t &= \tanh(\mathbf{W}_a \mathbf{h}_t + \mathbf{b}_a) \\
+\alpha_t &= \frac{\exp(\mathbf{u}_t^T \mathbf{u}_w)}{\sum_{t'=1}^{L} \exp(\mathbf{u}_{t'}^T \mathbf{u}_w)} \\
+\mathbf{h}_{att} &= \sum_{t=1}^{L} \alpha_t \mathbf{h}_t
+\end{align}
+
+where $\mathbf{u}_w \in \mathbb{R}^{d_a}$ is trainable, $\alpha_t \in [0,1]$ are normalized weights.
+
+\subsection{Transformer Self-Attention}
+
+BERT uses multi-head self-attention~\cite{vaswani2017,devlin2019}. Single head:
+
+\begin{align}
+\mathbf{Q} &= \mathbf{H}\mathbf{W}_Q, \quad \mathbf{K} = \mathbf{H}\mathbf{W}_K, \quad \mathbf{V} = \mathbf{H}\mathbf{W}_V \\
+\text{Attention}(\mathbf{Q}, \mathbf{K}, \mathbf{V}) &= \text{softmax}\left(\frac{\mathbf{Q}\mathbf{K}^T}{\sqrt{d_k}}\right)\mathbf{V}
+\end{align}
+
+where $\mathbf{H} \in \mathbb{R}^{L \times d_h}$, $\mathbf{W}_Q, \mathbf{W}_K, \mathbf{W}_V \in \mathbb{R}^{d_h \times d_k}$. Scaling $\sqrt{d_k}^{-1}$ stabilizes gradients.
+
+Multi-head ($h=12$) concatenates parallel attentions:
+
+\begin{equation}
+\text{MultiHead}(\mathbf{H}) = [\text{head}_1; \ldots; \text{head}_{12}]\mathbf{W}_O
+\end{equation}
+
+where $\mathbf{W}_O \in \mathbb{R}^{(h \cdot d_k) \times d_h}$ projects back to model dimension.
+
+\subsection{Model Architecture Comparison}
+
+Table~\ref{tab:model_comparison} summarizes the key characteristics of all seven encoder architectures employed in our multi-task framework.
+
+\begin{table}[h]
+\centering
+\caption{Comparison of Encoder Architectures}
+\label{tab:model_comparison}
+\begin{tabular}{lcccc}
+\hline
+\textbf{Model} & \textbf{Output Dim} & \textbf{Parameters} & \textbf{Key Feature} & \textbf{Complexity} \\
+\hline
+CNN & 384 & $\sim$5M & Multi-scale n-grams & $O(L)$ \\
+LSTM & 512 & $\sim$19M & Bidirectional context & $O(L)$ \\
+GRU & 512 & $\sim$14M & Simplified gating & $O(L)$ \\
+RCNN & 128 & $\sim$12M & Hybrid RNN+CNN & $O(L)$ \\
+TextGCN & 256 & $\sim$8M & Graph convolution & $O(L)$ \\
+BERT & 768 & $\sim$110M & Self-attention & $O(L^2)$ \\
+SecureBERT & 768 & $\sim$110M & Domain-adapted & $O(L^2)$ \\
+\hline
+\end{tabular}
+\end{table}
+
+CNN: fastest (parallel convolutions), $O(L)$. BERT/SecureBERT: richest representations, $O(L^2)$. LSTM/GRU: balance expressiveness and efficiency; GRU has fewer parameters. RCNN: hybrid sequential+convolutional. TextGCN: graph structure.
+
+\subsection{BERT Encoder}
+
+BERT: 12 transformer layers, 768 hidden dims, 12 attention heads~\cite{devlin2019}. WordPiece tokenization with [CLS]:
+
+\begin{equation}
+\mathbf{x}_{bert} = [\text{[CLS]}, x_1, x_2, \ldots, x_L, \text{[SEP]}]
+\end{equation}
+
+Extract [CLS] final hidden state:
+
+\begin{equation}
+\mathbf{h}_{BERT} = \mathbf{H}^{(12)}_{[CLS]} \in \mathbb{R}^{768}
+\end{equation}
+
+Max sequence length: 128 tokens for efficiency.
+
+\subsection{SecureBERT Encoder}
+
+SecureBERT: domain-adapted RoBERTa-based model pre-trained on cybersecurity corpora. Architecture similar to BERT-base:
+
+\begin{equation}
+\mathbf{h}_{SecureBERT} = \text{SecureBERT}(\mathbf{x})_{[CLS]} \in \mathbb{R}^{768}
+\end{equation}
+
+Captures security-specific terminology and semantics.
+
+\section{Multi-Task Learning Framework}
+
+\subsection{Task-Specific Classification Heads}
+
+Each task: two-layer FFN. First layer projects to half-dimension with ReLU and dropout:
+
+\begin{align}
+\mathbf{h}_{task}^{(1)} &= \text{Dropout}(\text{ReLU}(\mathbf{W}_{task}^{(1)}\mathbf{h} + \mathbf{b}_{task}^{(1)})) \\
+\mathbf{z}_{task} &= \mathbf{W}_{task}^{(2)}\mathbf{h}_{task}^{(1)} + \mathbf{b}_{task}^{(2)}
+\end{align}
+
+where $\mathbf{h} \in \mathbb{R}^d$ is encoder output, $\mathbf{W}_{task}^{(1)} \in \mathbb{R}^{(d/2) \times d}$, $\mathbf{W}_{task}^{(2)} \in \mathbb{R}^{C_{task} \times (d/2)}$, $\mathbf{z}_{task} \in \mathbb{R}^{C_{task}}$ are logits.
+
+Softmax normalization:
+
+\begin{equation}
+\hat{y}_{task,c} = \frac{\exp(z_{task,c})}{\sum_{c'=1}^{C_{task}} \exp(z_{task,c'})}
+\end{equation}
+
+where $\hat{y}_{task,c}$ is predicted probability for class $c$.
+
+\subsection{Multi-Task Loss Function}
+
+Combine cross-entropy losses:
+
+\begin{equation}
+\mathcal{L}_{total} = \mathcal{L}_{severity} + \mathcal{L}_{cwe}
+\end{equation}
+
+Each task loss:
+
+\begin{equation}
+\mathcal{L}_{task} = -\frac{1}{N}\sum_{i=1}^{N} \sum_{c=1}^{C_{task}} y_{i,c}^{task} \log(\hat{y}_{i,c}^{task})
+\end{equation}
+
+where $N$ = batch size, $y_{i,c}^{task} \in \{0,1\}$ is one-hot ground truth, $\hat{y}_{i,c}^{task}$ is predicted probability.
+
+Uniform weighting treats tasks equally. Gradient w.r.t. shared encoder $\theta_g$:
+
+\begin{equation}
+\frac{\partial \mathcal{L}_{total}}{\partial \theta_g} = \sum_{task \in \{severity, cwe\}} \frac{\partial \mathcal{L}_{task}}{\partial \theta_g}
+\end{equation}
+
+Ensures both tasks contribute to encoder updates, facilitating knowledge transfer.
+
+\section{Training Algorithm}
+
+\subsection{Forward Propagation}
+
+For batch $\{\mathbf{x}^{(1)}, \ldots, \mathbf{x}^{(N)}\}$:
+
+\begin{algorithm}[H]
+\caption{Forward Pass Computation}
+\begin{algorithmic}[1]
+\FOR{each sample $i \in \{1, \ldots, N\}$}
+    \STATE $\mathbf{E}^{(i)} \gets \text{EmbeddingLayer}(\mathbf{x}^{(i)})$
+    \STATE $\mathbf{h}^{(i)} \gets \text{Encoder}(\mathbf{E}^{(i)})$ \COMMENT{Shared representation}
+    \STATE $\mathbf{z}_{severity}^{(i)} \gets \text{SeverityHead}(\mathbf{h}^{(i)})$
+    \STATE $\mathbf{z}_{cwe}^{(i)} \gets \text{CWEHead}(\mathbf{h}^{(i)})$
+    \STATE $\hat{\mathbf{y}}_{severity}^{(i)} \gets \text{Softmax}(\mathbf{z}_{severity}^{(i)})$
+    \STATE $\hat{\mathbf{y}}_{cwe}^{(i)} \gets \text{Softmax}(\mathbf{z}_{cwe}^{(i)})$
+\ENDFOR
+\end{algorithmic}
+\end{algorithm}
+
+\subsection{Backpropagation Through Time}
+
+For RNNs (LSTM, GRU), BPTT computes gradients by unrolling temporal graph~\cite{hochreiter1997}. Gradient to hidden state $\mathbf{h}_t$:
+
+\begin{equation}
+\frac{\partial \mathcal{L}}{\partial \mathbf{h}_t} = \frac{\partial \mathcal{L}}{\partial \mathbf{h}_{t+1}} \frac{\partial \mathbf{h}_{t+1}}{\partial \mathbf{h}_t} + \frac{\partial \mathcal{L}}{\partial \mathbf{o}_t}
+\end{equation}
+
+First term: gradients from subsequent timesteps; second: current output.
+
+LSTM cell state gradient:
+
+\begin{equation}
+\frac{\partial \mathcal{L}}{\partial \mathbf{c}_t} = \frac{\partial \mathcal{L}}{\partial \mathbf{c}_{t+1}} \odot \mathbf{f}_{t+1} + \frac{\partial \mathcal{L}}{\partial \mathbf{h}_t} \odot \mathbf{o}_t \odot (1 - \tanh^2(\mathbf{c}_t))
+\end{equation}
+
+Forget gate $\mathbf{f}_t$ regulates gradient flow, addressing vanishing gradients.
+
+\subsection{Adam Optimization}
+
+Adam~\cite{kingma2015} maintains exponentially decaying averages:
+
+\begin{align}
+\mathbf{m}_t &= \beta_1 \mathbf{m}_{t-1} + (1-\beta_1)\mathbf{g}_t \quad \text{(first moment)} \\
+\mathbf{v}_t &= \beta_2 \mathbf{v}_{t-1} + (1-\beta_2)\mathbf{g}_t^2 \quad \text{(second moment)} \\
+\hat{\mathbf{m}}_t &= \frac{\mathbf{m}_t}{1-\beta_1^t} \quad \text{(bias correction)} \\
+\hat{\mathbf{v}}_t &= \frac{\mathbf{v}_t}{1-\beta_2^t} \quad \text{(bias correction)} \\
+\theta_t &= \theta_{t-1} - \eta \frac{\hat{\mathbf{m}}_t}{\sqrt{\hat{\mathbf{v}}_t} + \epsilon} \quad \text{(parameter update)}
+\end{align}
+
+where $\mathbf{g}_t = \nabla_\theta \mathcal{L}_t$, $\beta_1 = 0.9$, $\beta_2 = 0.999$, $\eta$ = learning rate ($10^{-3}$ for CNN/LSTM/GRU/RCNN/TextGCN, $2 \times 10^{-5}$ for BERT), $\epsilon = 10^{-8}$.
+
+Bias correction compensates for initialization bias.
+
+\subsection{Complete Training Procedure}
+
+\begin{algorithm}[H]
+\caption{Multi-Task Training with Early Stopping}
+\begin{algorithmic}[1]
+\STATE Initialize parameters $\theta$ from $\mathcal{N}(0, 0.01)$
+\STATE Initialize optimizer state: $\mathbf{m}_0 \gets \mathbf{0}, \mathbf{v}_0 \gets \mathbf{0}$
+\STATE $best\_accuracy \gets 0$, $patience\_count \gets 0$
+\FOR{$epoch \in \{1, \ldots, E_{max}\}$}
+    \FOR{each minibatch $\mathcal{B}$ in training data}
+        \STATE $\mathcal{L}_{batch} \gets 0$
+        \FOR{$(\mathbf{x}, y_{severity}, y_{cwe}) \in \mathcal{B}$}
+            \STATE $\hat{y}_{severity}, \hat{y}_{cwe} \gets \text{ForwardPass}(\mathbf{x})$
+            \STATE $\mathcal{L}_{batch} \gets \mathcal{L}_{batch} + \text{CrossEntropy}(\hat{y}_{severity}, y_{severity})$
+            \STATE \hspace{3.5cm} $+ \text{CrossEntropy}(\hat{y}_{cwe}, y_{cwe})$
+        \ENDFOR
+        \STATE $\mathbf{g} \gets \nabla_\theta \mathcal{L}_{batch}$
+        \STATE $\theta \gets \text{AdamUpdate}(\theta, \mathbf{g}, \mathbf{m}, \mathbf{v})$
+    \ENDFOR
+    \STATE $acc_{val} \gets \text{EvaluateValidation}(\theta)$
+    \IF{$acc_{val} > best\_accuracy$}
+        \STATE $best\_accuracy \gets acc_{val}$
+        \STATE $\text{SaveCheckpoint}(\theta)$
+        \STATE $patience\_count \gets 0$
+    \ELSE
+        \STATE $patience\_count \gets patience\_count + 1$
+    \ENDIF
+    \IF{$patience\_count \geq 5$}
+        \STATE \textbf{break} \COMMENT{Early stopping triggered}
+    \ENDIF
+\ENDFOR
+\STATE \textbf{return} Best checkpoint
+\end{algorithmic}
+\end{algorithm}
+
+\section{Evaluation Metrics}
+
+\subsection{Accuracy}
+
+Fraction of correct predictions:
+
+\begin{equation}
+\text{Accuracy}_{task} = \frac{1}{N}\sum_{i=1}^{N} \mathbb{1}[\arg\max_c \hat{y}_{i,c}^{task} = y_i^{task}]
+\end{equation}
+
+where $\mathbb{1}[\cdot]$ is indicator function.
+
+\subsection{Precision, Recall, and F1-Score}
+
+For class $c$~\cite{sokolova2009}:
+
+\begin{align}
+\text{Precision}_c &= \frac{TP_c}{TP_c + FP_c} \\
+\text{Recall}_c &= \frac{TP_c}{TP_c + FN_c}
+\end{align}
+
+where $TP_c$, $FP_c$, $FN_c$ = true positives, false positives, false negatives.
+
+F1-score (harmonic mean):
+
+\begin{equation}
+\text{F1}_c = 2 \cdot \frac{\text{Precision}_c \cdot \text{Recall}_c}{\text{Precision}_c + \text{Recall}_c}
+\end{equation}
+
+Macro-averaged F1 treats all classes equally:
+
+\begin{equation}
+\text{F1}_{macro} = \frac{1}{C}\sum_{c=1}^{C} \text{F1}_c
+\end{equation}
+
+Provides balanced assessment for skewed distributions.
+
+\section{Explainability Algorithms}
+
+\subsection{LIME for Text Classification}
+
+LIME~\cite{ribeiro2016} constructs local linear approximations:
+
+\begin{algorithm}[H]
+\caption{LIME Explanation Generation}
+\begin{algorithmic}[1]
+\STATE \textbf{Input:} Document $\mathbf{x}$, classifier $f$, perturbation count $K$
+\STATE Tokenize $\mathbf{x}$ into word sequence $\{w_1, \ldots, w_n\}$
+\STATE Initialize perturbation dataset $\mathcal{D} \gets \emptyset$
+\FOR{$k \in \{1, \ldots, K\}$}
+    \STATE $\mathbf{x}' \gets$ randomly remove subset of words from $\mathbf{x}$
+    \STATE $\mathbf{z}' \gets$ binary indicator vector for present words
+    \STATE $\hat{y}' \gets f(\mathbf{x}')$ \COMMENT{Obtain model prediction}
+    \STATE $\mathcal{D} \gets \mathcal{D} \cup \{(\mathbf{z}', \hat{y}')\}$
+\ENDFOR
+\STATE Solve: $\mathbf{w}^* = \arg\min_\mathbf{w} \sum_{(\mathbf{z}', \hat{y}') \in \mathcal{D}} (\mathbf{w}^T\mathbf{z}' - \hat{y}')^2$
+\STATE \textbf{Output:} Word importance weights $\mathbf{w}^*$
+\end{algorithmic}
+\end{algorithm}
+
+Learned weights $\mathbf{w}^*$ quantify word contributions. Positive: increase class probability; negative: suppress.
+
+\subsection{TF-IDF Retrieval for Explainability}
+
+TF-IDF~\cite{salton1988} enables similarity-based retrieval:
+
+\begin{equation}
+\text{TF-IDF}(t, d) = \text{TF}(t, d) \times \text{IDF}(t)
+\end{equation}
+
+where term frequency and inverse document frequency:
+
+\begin{align}
+\text{TF}(t, d) &= \frac{\text{count}(t, d)}{\sum_{t' \in d} \text{count}(t', d)} \\
+\text{IDF}(t) &= \log\frac{|D|}{|\{d \in D : t \in d\}| + 1}
+\end{align}
+
+$|D|$ = total documents; denominator counts documents with term $t$. Additive smoothing prevents division by zero.
+
+Cosine similarity:
+
+\begin{equation}
+\text{similarity}(d_1, d_2) = \frac{\mathbf{v}_{d_1} \cdot \mathbf{v}_{d_2}}{\|\mathbf{v}_{d_1}\|_2 \|\mathbf{v}_{d_2}\|_2}
+\end{equation}
+
+where $\mathbf{v}_d$ = TF-IDF vector, $\|\cdot\|_2$ = Euclidean norm.
+
+Retrieve top-K similar documents, perform majority voting. Provides interpretable case-based explanations.
+
+\subsection{Ensemble Prediction}
+
+Average softmax distributions from multiple architectures:
+
+\begin{equation}
+\hat{y}_{ensemble,c}^{task} = \frac{1}{M}\sum_{m=1}^{M} \hat{y}_{m,c}^{task}
+\end{equation}
+
+where $M$ = number of models, $\hat{y}_{m,c}^{task}$ = probability from model $m$. Final prediction:
+
+\begin{equation}
+\hat{c}_{ensemble}^{task} = \arg\max_c \hat{y}_{ensemble,c}^{task}
+\end{equation}
+
+Averaging reduces variance, improves generalization~\cite{dietterich2000}.
+
+\vspace{10mm}
+\hrule

@@ -1,0 +1,156 @@
+\newpage
+\chapter{Conclusion and Future Scope}
+
+\section{Summary of Work}
+
+This research developed an automated vulnerability triage system using deep learning and NLP. The system classifies descriptions into severity and CWE.
+
+Multi-task architecture: shared encoder + two task-specific heads. Seven encoders implemented and evaluated: CNN, LSTM, GRU, RCNN, TextGCN, BERT, SecureBERT. Identical conditions, temporal partitioning.
+
+Evaluation on 126,644 NVD CVEs (2023-2026): neural approaches substantially outperform retrieval baselines. CNN: 71.8\% avg validation accuracy, minimal compute. LSTM: 73.2\%.
+
+LIME + TF-IDF provide interpretability. Comprehensive evaluation, reproducible methodology, modular implementation establish foundation for future research.
+
+\section{Key Findings}
+
+\textbf{Multi-task effective:} Shared encoder achieves competitive performance across both tasks with fewer parameters and reduced training vs hypothetical single-task models.
+
+\textbf{Simple architectures surprisingly effective:} CNN within 1-2 points of complex LSTM/GRU while requiring ~5× less training time, 3× less memory.
+
+\textbf{Sequential models provide modest improvements:} LSTM/GRU outperform CNN by 1.5-2 points across tasks.
+
+\textbf{Temporal generalization challenging:} Val→test degradation (2-3 points) quantifies future vulnerability difficulty.
+
+\textbf{Class imbalance impacts metrics:} Accuracy vs macro F1 gap reveals good performance on common categories, struggles on rare.
+
+\textbf{Explainability feasible without accuracy trade-offs:} LIME + retrieval provide complementary interpretability without sacrificing accuracy.
+
+\textbf{Data-driven discovery adapts:} Frequency-based approach automatically adapts to dataset characteristics.
+
+\section{Limitations}
+
+\textbf{English-only:} Processes only English NVD descriptions.
+
+\textbf{Static taxonomies:} Discovered types/CWEs fixed after training.
+
+\textbf{Limited context:} Uses only descriptions, ignores metadata.
+
+\textbf{Single-label:} Predicts one label per task; some vulnerabilities span multiple.
+
+\textbf{Transformer compute:} BERT/SecureBERT require GPU and substantial memory.
+
+\textbf{Single source:} NVD data exclusively.
+
+\textbf{Missing BERT/SecureBERT comparison:} Computational constraints prevented comprehensive training/evaluation.
+
+\section{Future Research Directions}
+
+Several promising directions for future research emerge from this work:
+
+\subsection{Advanced Multi-Task Learning Strategies}
+
+Current: unweighted loss summation. Future:
+
+\begin{itemize}
+    \item \textbf{Dynamic weighting:} Auto-adjust task weights by learning progress/difficulty/uncertainty. Wu et al.~\cite{wu2024taskweighting} demonstrate significant improvements using dynamic weighting for cybersecurity tasks.
+    \item \textbf{Task-specific attention:} Different tasks attend to different text portions
+    \item \textbf{Hierarchical:} Model explicit dependencies (e.g., severity conditioned on CWE)
+    \item \textbf{Auxiliary tasks:} Exploitability, patch availability, attack complexity
+\end{itemize}
+
+\subsection{Addressing Class Imbalance}
+
+Significant imbalance motivates:
+
+\begin{itemize}
+    \item \textbf{Advanced losses:} Focal loss, class-balanced loss, meta-learning for imbalanced classification. Anderson et al.~\cite{anderson2023imbalance} recommend hybrid approaches combining multiple techniques.
+    \item \textbf{Data augmentation:} Synthetic descriptions for rare categories (GPT paraphrasing, back-translation)
+    \item \textbf{Few-shot learning:} Classify rare types from limited examples (meta-learning, prototypical networks)
+    \item \textbf{Zero-shot:} Classify new types unseen during training (semantic embeddings, NL descriptions)
+\end{itemize}
+
+\subsection{Incorporating Structured Information}
+
+Current: unstructured text only. Future:
+
+\begin{itemize}
+    \item \textbf{Software metadata:} Affected products, versions, vendors as features
+    \item \textbf{Code analysis:} PoC exploit code or vulnerable code fragments
+    \item \textbf{Network indicators:} Attack signatures, traffic patterns, exploit characteristics
+    \item \textbf{Temporal patterns:} Disclosure trends, seasonal patterns, temporal relationships
+\end{itemize}
+
+\subsection{Continual and Online Learning}
+
+Addressing static models:
+
+\begin{itemize}
+    \item \textbf{Incremental:} Update incrementally as new vulnerabilities disclosed without full retraining
+    \item \textbf{Concept drift detection:} Identify significant pattern shifts (new attack classes), trigger updates
+    \item \textbf{Active learning:} Select most informative vulnerabilities for annotation, optimize budget
+    \item \textbf{Transfer learning:} Adapt models trained on one database to others with minimal data
+\end{itemize}
+
+\subsection{Enhanced Explainability Mechanisms}
+
+Building on current:
+
+\begin{itemize}
+    \item \textbf{Counterfactuals:} Minimal text modifications changing predictions, understanding boundaries
+    \item \textbf{Concept-based:} High-level security concepts ("auth failure," "memory corruption") vs individual words. Liu et al.~\cite{liu2023explainable} demonstrate improved analyst understanding with concept-based explanations.
+    \item \textbf{Uncertainty quantification:} Confidence intervals, prediction uncertainty (MC dropout, ensemble disagreement)
+    \item \textbf{Interactive interfaces:} Query models about prediction aspects, explore alternatives
+\end{itemize}
+
+\subsection{Deployment and Operational Integration}
+
+Research prototype → operational:
+
+\begin{itemize}
+    \item \textbf{Real-time optimization:} Optimize inference speed (quantization, pruning) for immediate assessment
+    \item \textbf{Production API:} Robust, scalable APIs for SIEM and vulnerability management integration
+    \item \textbf{Human-in-the-loop:} Interfaces for analyst review/correction, feedback mechanisms
+    \item \textbf{Continuous feedback:} Learn from analyst corrections, improve via online learning
+\end{itemize}
+
+\subsection{Cross-Domain Applications}
+
+Extending to related security:
+
+\begin{itemize}
+    \item \textbf{Threat intelligence:} Categorize threat reports, malware descriptions, attack campaigns
+    \item \textbf{Security advisories:} Extract structured info from vendor bulletins, patch notes
+    \item \textbf{Incident reports:} Categorize security incidents for response prioritization
+    \item \textbf{Penetration testing:} Classify/prioritize findings from assessments, red team exercises
+\end{itemize}
+
+\subsection{Transformer Model Evaluation}
+
+Complete transformer evaluation:
+
+\begin{itemize}
+    \item \textbf{BERT fine-tuning:} Train/evaluate BERT-base with hyperparameter tuning
+    \item \textbf{SecureBERT:} Compare domain-adapted vs general BERT, quantify security pre-training benefits. Zhao et al.~\cite{zhao2024securebert} demonstrate 3-5\% improvements with domain adaptation.
+    \item \textbf{Efficient transformers:} Explore lightweight variants (DistilBERT, ALBERT, MobileBERT) maintaining performance
+    \item \textbf{Prompt-based:} Investigate few-shot with LLMs (GPT-3, GPT-4) without extensive fine-tuning
+\end{itemize}
+
+\section{Practical Impact}
+
+\textbf{Accelerated triage:} Hours → seconds enables faster responses.
+
+\textbf{Consistency:} Eliminates subjective analyst variations.
+
+\textbf{Scalability:} Process thousands daily without additional humans.
+
+\textbf{Resource optimization:} Analysts focus on complex analysis vs manual categorization.
+
+\textbf{Knowledge democratization:} Makes assessment accessible to organizations lacking specialized expertise.
+
+\section{Concluding Remarks}
+
+This research demonstrates deep learning and NLP can effectively automate vulnerability triage, achieving practical deployment feasibility. Multi-task framework, comprehensive architecture comparison, temporal evaluation, and integrated explainability advance automated assessment.
+
+Findings validate neural approaches learn generalizable patterns from descriptions, achieving useful accuracy on future, unseen vulnerabilities. Modular implementation and reproducible methodology provide foundation for future research and enable practitioner adaptation.
+
+Limitations remain—multilingual support, continual learning, transformer evaluation—but demonstrated capabilities represent significant progress toward automated, scalable, interpretable vulnerability assessment. As disclosure rates increase, such systems become increasingly essential for effective cybersecurity risk management.

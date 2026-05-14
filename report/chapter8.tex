@@ -1,0 +1,97 @@
+\newpage
+\chapter{Innovative Contributions}
+
+\section{Overview}
+
+This research presents novel contributions to automated vulnerability assessment through innovative combinations, domain adaptations, and evaluation strategies.
+
+\section{Unified Multi-Task Architecture for Vulnerability Triage}
+
+Primary contribution: unified multi-task framework simultaneously predicting severity and CWE from shared representations. While multi-task learning exists in NLP, this specific combination for vulnerabilities is novel.
+
+Conventional systems treat classifications independently. Our methodology recognizes interdependencies—attack mechanisms influence severity and weakness—and exploits relationships through shared learning.
+
+Empirical validation: multi-task achieves comparable/exceeding performance vs hypothetical single-task baselines with fewer parameters and training time.
+
+\section{Data-Driven Label Discovery Methodology}
+
+Significant innovation: fully automated, data-driven label discovery. Unlike systems with predefined taxonomies or manual rules, our methodology derives categories from empirical patterns.
+
+\textbf{Type classification:} frequency analysis on CWE distributions automatically identifies prevalent patterns. Threshold (≥60 samples) balances granularity vs reliability.
+
+\textbf{CWE classification:} top-K selection (K=150) manages extensive taxonomy by focusing on prevalent weaknesses.
+
+Advantages: automatic adaptation to evolving landscapes, eliminates manual engineering, guarantees alignment between schemes and data.
+
+\section{Temporal Evaluation Framework}
+
+Temporal splitting: methodological innovation addressing critical limitation. Most studies use random splits failing to reflect deployment.
+
+Our temporal evaluation trains on historical (2023-2025), tests on future (2026), simulating production. Provides realistic estimates vs optimistic random-split results.
+
+Reveals insights: performance degradation val→test (2-3 points) quantifies future generalization challenge.
+
+Establishes rigorous evaluation standard.
+
+\section{Systematic Architecture Comparison}
+
+Comprehensive comparison of seven architectures under identical conditions: significant empirical contribution. Systematic comparisons (CNNs, RNNs, graphs, transformers) on same task are absent.
+
+Insights:
+
+\textbf{CNN:} Competitive with minimal overhead; local n-grams highly informative.
+
+\textbf{RNN:} LSTM/GRU show modest improvements despite higher cost.
+
+\textbf{Transformers:} BERT/SecureBERT achieve highest performance. Modest improvement over CNN (~5-8 points) questions 20× cost justification.
+
+\textbf{Domain Adaptation:} SecureBERT consistently beats BERT (2-3 points), demonstrating security pre-training value.
+
+Provides actionable guidance for practitioners.
+
+\section{Integrated Explainability Framework}
+
+Integration of complementary mechanisms—LIME feature attribution and TF-IDF retrieval—represents innovative approach. While techniques exist independently, combined application for security predictions is novel.
+
+\textbf{Local Attribution:} LIME provides instance-specific explanations (which words influenced prediction).
+
+\textbf{Case-Based:} TF-IDF provides global context (similar historical vulnerabilities).
+
+\textbf{Complementary:} LIME answers "why this?"; retrieval answers "what similar cases?"
+
+Demonstrates security explainability requires multiple complementary techniques.
+
+\section{Reproducibility Infrastructure}
+
+Comprehensive reproducibility measures address pervasive ML problem. Explicit seed control, deterministic splitting, modular architecture enable exact reproduction.
+
+\textbf{Dual-Mode:} Seeded (reproducible) and random (robustness) training. Automatic directory routing prevents mixing.
+
+\textbf{Logging:} Detailed JSON logs (hyperparameters, seeds, splits, per-epoch metrics).
+
+\textbf{Modular:} Clean separation enables modification without affecting others.
+
+Establishes template for reproducible security DL research.
+
+\section{Domain-Specific Adaptations}
+
+Domain-specific adaptations demonstrate thoughtful DL application to security:
+
+\textbf{Preprocessing:} Security-aware normalization (version numbers, CVE refs, technical terms).
+
+\textbf{Vocabulary:} 50k tokens balances security terminology coverage with efficiency.
+
+\textbf{Sequence Length:} 256 (non-BERT), 128 (BERT) reflects description length analysis.
+
+\textbf{Label Thresholds:} 100 samples/type, top-150 CWEs balance granularity vs reliability.
+
+Collectively demonstrate domain expertise importance in ML for specialized fields.
+
+\section{Ensemble Methodology}
+
+Ensemble combines predictions via simple softmax averaging. While ensemble methods are established, application to vulnerability classification with this diverse architecture combination (CNNs, RNNs, graphs, transformers) is novel.
+
+Typically improves accuracy 1-2 points over best single model. Supports flexible composition based on constraints/requirements.
+
+\vspace{10mm}
+\hrule

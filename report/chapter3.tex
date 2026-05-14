@@ -1,0 +1,131 @@
+\newpage
+\chapter{Proposed Methodology}
+
+\section{Overview}
+
+This chapter details the automated vulnerability triage system classifying descriptions into severity and CWE. The approach systematically compares seven encoders under identical conditions with fixed seeds. Explainability via LIME and TF-IDF retrieval.
+
+\section{Data Acquisition and Preparation}
+
+\subsection{Dataset Collection}
+
+Dataset: 126,644 NVD records (2023-2026, JSON 2.0) with CVE ID, description, CVSS v3.1, primary CWE, timestamps. \texttt{CVELoader} auto-discovers \texttt{nvdcve-2.0-<year>.json} files, filters incomplete/reserved/rejected CVEs, deduplicates by ID.
+
+\subsection{Temporal Data Splitting}
+
+Temporal split: 2023-2025 train (~95k), 2026 test (~31k). Within training: stratified 85/15 train/val split.
+
+\textbf{Seeded:} Fixed seed (42), saved to \texttt{checkpoints/retrain/}.
+
+\textbf{Random:} PyTorch default, saved to \texttt{checkpoints/}.
+
+\section{Text Preprocessing Pipeline}
+
+\subsection{Text Normalization}
+
+\texttt{TextPreprocessor}: lowercase, regex \texttt{r'[\textasciicircum a-z0-9\textbackslash s\textbackslash-\textbackslash.]'} (keep alphanumerics/spaces/hyphens/periods), collapse whitespace.
+
+\subsection{Tokenization}
+
+Whitespace splitting: \texttt{text.split()}.
+
+\subsection{Vocabulary Construction}
+
+Top 50,000 tokens by frequency. Special tokens: \texttt{<PAD>} (0), \texttt{<UNK>} (1). Serialized to \texttt{checkpoints/preprocessor.pkl}.
+
+\subsection{Sequence Encoding}
+
+Clean → tokenize → map to IDs → truncate/pad to 256 tokens (accommodates ~95\% of descriptions). BERT uses 128-token max.
+
+\section{Label Discovery and Encoding}
+
+\subsection{Data-Driven Label Discovery}
+
+\texttt{LabelManager}:
+
+\textbf{Severity:} CVSS-based: LOW (0.1-3.9), MEDIUM (4.0-6.9), HIGH (7.0-8.9), CRITICAL (9.0-10.0).
+
+\textbf{CWE:} Top-150 CWEs + "Other" = 151 classes (~85-90\% coverage).
+
+\subsection{Label Encoding}
+
+Scikit-learn \texttt{LabelEncoder}: fit on train, transform val/test. Serialized to \texttt{checkpoints/labels.pkl}. Prevents test leakage.
+
+\section{Multi-Task Neural Architecture}
+
+\subsection{Encoder Architectures}
+
+Seven encoders with consistent interfaces:
+
+\textbf{CNN:} Parallel filters (kernels 2,3,4), 128 maps each → 384-dim.
+
+\textbf{LSTM:} BiLSTM (256 units/direction) + attention → 512-dim.
+
+\textbf{GRU:} BiGRU (256 units/direction) → 512-dim.
+
+\textbf{RCNN:} BiLSTM (128/direction) + 1D conv (kernel 3, 128 filters) → 128-dim.
+
+\textbf{TextGCN:} Mean pooling + 2 GCN layers (128→256→256) → 256-dim.
+
+\textbf{BERT:} \texttt{bert-base-uncased} [CLS] token → 768-dim.
+
+\textbf{SecureBERT:} \texttt{ehsanaghaei/SecureBERT} [CLS] → 768-dim.
+
+\subsection{Multi-Task Wrapper}
+
+\texttt{MultiTaskModel} wraps any encoder with three heads. Each head: two-layer FFN (encoder_dim → half_dim [ReLU, dropout 0.3] → num_classes).
+
+\section{Training Procedure}
+
+\subsection{Loss Function}
+
+Equal-weighted sum: $\mathcal{L}_{total} = \mathcal{L}_{severity} + \mathcal{L}_{cwe}$
+
+\subsection{Optimization}
+
+Adam: LR 0.001 (CNN/LSTM/GRU/RCNN/TextGCN), 0.00002 (BERT/SecureBERT); batch 32; max epochs 10; patience 5.
+
+\texttt{Trainer}: iterate batches → forward → loss → backprop → validate → save if improved → early stop.
+
+Logs: JSON in \texttt{logs/} with per-epoch metrics.
+
+\subsection{Reproducibility Measures}
+
+Fixed seeds: \texttt{torch.manual\_seed(42)}, \texttt{numpy.random.seed(42)}, \texttt{torch.Generator().manual\_seed(42)}. Serialized preprocessor/encoders. Use \texttt{--split seed --seed 42}.
+
+\section{Evaluation Framework}
+
+\subsection{Evaluation Metrics}
+
+\textbf{Accuracy:} Correct predictions per task.
+
+\textbf{Macro F1:} Primary metric. Per-class F1 averaged across classes.
+
+\textbf{Precision/Recall:} Per-class and macro-averaged.
+
+\textbf{Confusion Matrices:} Saved to \texttt{analytics/conf/}.
+
+\subsection{Evaluation Protocol}
+
+\textbf{Training:} Validation metrics per epoch. Best → \texttt{checkpoints/<model>\_best.pt}.
+
+\textbf{Test:} Best checkpoint evaluated once on 2026 test set.
+
+\textbf{Comparative:} Seven architectures under identical conditions.
+
+\section{Explainability Integration}
+
+\subsection{LIME-Based Feature Attribution}
+
+\texttt{explainability.py}: generate 1,000 perturbed versions (random word removal) → predictions → fit local linear model → word importance.
+
+\subsection{TF-IDF Retrieval}
+
+\texttt{retrieval/tfidf.py}: build TF-IDF matrix (10k features, bigrams) → cosine similarity → top-K similar CVEs with labels.
+
+\section{Implementation Details}
+
+Python 3.8+, PyTorch 2.0, HuggingFace Transformers 4.30+, Scikit-learn 1.3+, Pandas 2.0+, FastAPI. Modular codebase with functional directories. Configuration in \texttt{config.py}.
+
+\vspace{10mm}
+\hrule
